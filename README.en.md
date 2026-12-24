@@ -11,11 +11,13 @@ Production AI coding agents are hundreds of thousands of lines long. GlassAgent 
 
 ## Quick start
 
-Requires Python 3.10+, no packages to install:
+Requires Python 3.10+, no packages to install. First enter the extracted `glass-agent` directory (the one containing `glassagent/` and `README.md`), then run:
 
 ```bash
 python3 -m glassagent demo
 ```
+
+> **On Windows, replace every `python3` below with `python`**: the official Windows installer only ships `python.exe`, while `python3` hits the Microsoft Store stub and fails with "Python was not found". If you see `No module named glassagent`, you are not in the project root directory.
 
 The agent works on an isolated copy of `examples/sample_project`: it finds a `ZeroDivisionError` in `average([])`, applies a minimal edit, adds two unit tests, runs `python3 -m unittest discover -v`, and confirms all 3 tests pass. The original example is never modified.
 

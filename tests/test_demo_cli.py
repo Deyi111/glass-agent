@@ -7,12 +7,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from glassagent.cli import main
-from glassagent.demo import DEMO_GOAL, SAMPLE_PROJECT, run_demo
+from glassagent.demo import DEMO_GOAL, DEMO_TEST_COMMAND, SAMPLE_PROJECT, demo_script, run_demo
 
 
 class TestDemo(unittest.TestCase):
@@ -37,6 +38,15 @@ class TestDemo(unittest.TestCase):
 
         # 原示例工程没有被演示修改
         self.assertNotIn("if not numbers:", (SAMPLE_PROJECT / "calculator.py").read_text(encoding="utf-8"))
+
+    def test_demo_command_matches_host_platform(self):
+        # Windows 安装包只提供 python.exe，python3 会指向微软商店占位程序
+        expected = "python -m unittest discover -v" if sys.platform == "win32" else "python3 -m unittest discover -v"
+        self.assertEqual(DEMO_TEST_COMMAND, expected)
+        with mock.patch("os.name", "nt"):
+            win_script = demo_script()
+        self.assertEqual(win_script[-2]["arguments"]["command"], "python -m unittest discover -v")
+        self.assertIn("python -m unittest discover -v", win_script[-1]["answer"])
 
     def test_demo_with_explicit_out_and_trace(self):
         with tempfile.TemporaryDirectory() as tmp:

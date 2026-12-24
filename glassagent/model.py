@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -100,6 +101,26 @@ class OpenAIChatModel:
         )
 
 
+TOOL_FAILURE_MARKERS = ("[工具错误]", "[工具执行失败]", "[命令超时]")
+
+
+def _tool_failures(messages: list[dict[str, Any]]) -> list[str]:
+    """从对话历史中找出失败的工具观察，避免离线演示「假装成功」。"""
+    failures: list[str] = []
+    for msg in messages:
+        if msg.get("role") != "tool":
+            continue
+        content = str(msg.get("content", ""))
+        first_line = content.strip().splitlines()[0][:160] if content.strip() else "(无输出)"
+        if any(marker in content for marker in TOOL_FAILURE_MARKERS):
+            failures.append(first_line)
+        else:
+            matched = re.search(r"退出码：(\d+)", content)
+            if matched and int(matched.group(1)) != 0:
+                failures.append(f"退出码 {matched.group(1)}：{first_line}")
+    return failures
+
+
 class ScriptedModel:
     """离线演示模型：按预设剧本逐轮产出工具调用或最终回答。
 
@@ -107,12 +128,21 @@ class ScriptedModel:
       {"tool": "read_file", "arguments": {"path": "calculator.py"}, "note": "..."}
       {"answer": "我修复了……", "note": "..."}
     note 会作为 assistant 的 content，模拟模型边说边做。
+
+    refuse_false_success=True 时，若历史里出现失败的工具观察，最终回答
+    会改为如实汇报失败，而不是照念预设的成功文案。
     """
 
-    def __init__(self, script: list[dict[str, Any]]) -> None:
+    def __init__(
+        self,
+        script: list[dict[str, Any]],
+        *,
+        refuse_false_success: bool = False,
+    ) -> None:
         self.script = list(script)
         self.cursor = 0
         self.seen_messages: list[dict[str, Any]] = []
+        self.refuse_false_success = refuse_false_success
 
     def remaining(self) -> int:
         return max(0, len(self.script) - self.cursor)
@@ -139,4 +169,14 @@ class ScriptedModel:
                 },
             }
             return ModelResponse(content=note, tool_calls=[call], finish_reason="tool_calls")
-        return ModelResponse(content=item.get("answer", note), finish_reason="stop")
+
+        answer = item.get("answer", note)
+        if self.refuse_false_success:
+            failures = _tool_failures(messages)
+            if failures:
+                answer = (
+                    "演示未完成：以下工具调用失败，不能宣称修复成功。\n"
+                    + "\n".join(f"- {item}" for item in failures)
+                    + "\n请确认运行环境和文件写入权限后重新运行。"
+                )
+        return ModelResponse(content=answer, finish_reason="stop")

@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import difflib
 import os
+import secrets
 import shlex
 import subprocess
-import tempfile
 from pathlib import Path
 
 from .schema import ToolError, ToolRegistry
@@ -67,17 +67,22 @@ class WorkspaceFence:
         )
 
     def atomic_write(self, relative_path: str, content: str) -> None:
-        """先写同目录临时文件，再原子替换，避免半截文件。"""
+        """先写同目录临时文件，再原子替换，避免半截文件。
+
+        不用 tempfile.mkstemp：它在 Windows 上会给临时文件加 O_TEMPORARY
+        （关闭后删除）标志，os.replace 这种文件会报 WinError 5 拒绝访问。
+        改用独占创建（'x'）生成唯一文件名，跨平台都能安全替换。
+        """
         target = self.resolve(relative_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp_name = tempfile.mkstemp(prefix=".glass-", dir=str(target.parent))
+        temp_name = target.parent / f".glass-{secrets.token_hex(8)}.tmp"
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            with temp_name.open("x", encoding="utf-8") as handle:
                 handle.write(content)
             os.replace(temp_name, target)
         finally:
-            if os.path.exists(temp_name):
-                os.unlink(temp_name)
+            if temp_name.exists():
+                temp_name.unlink()
 
 
 def _truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:

@@ -1,6 +1,6 @@
 # 第 5 章：模型后端（Model Backend）
 
-> 对应源码：`glassagent/model.py`（142 行）
+> 对应源码：`glassagent/model.py`（182 行）
 
 ## 要解决什么问题
 
@@ -56,6 +56,8 @@ def complete(self, messages, tools) -> ModelResponse
 `ScriptedModel.complete()` 每次消费一项，输出与真实模型**完全同构**的 `ModelResponse`（包括自动编号的 `tool_call_id`）。因此演示中每一次文件读取、diff 生成、单元测试执行都是真的，只是「决定下一步做什么」这一步由剧本给定。
 
 这带来三个好处：零 Key 可复现、测试完全确定、还能用 `--script` 自己编排任意教学场景。
+
+**诚实性护栏**：剧本是固定台词，如果不加检查，就算工具全失败了也会照念「已完成修复」——这在 Windows 上真的发生过。`ScriptedModel(..., refuse_false_success=True)` 会在输出最终回答前检查对话历史里的工具观察，一旦出现 `[工具错误]`、`[工具执行失败]`、`[命令超时]` 或非零退出码，就改为如实汇报失败，而不是假装成功。内置演示默认开启这一模式。这也是一个很值得讲给读者的设计原则：**观察结果必须能约束模型的结论，哪怕模型是剧本。**
 
 ## 动手实验
 

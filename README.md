@@ -13,11 +13,13 @@
 
 ## 30 秒快速开始
 
-只需要 Python 3.10+，不用安装任何依赖：
+只需要 Python 3.10+，不用安装任何依赖。**先进入解压后的 `glass-agent` 文件夹**（能看到 `glassagent` 子目录和 `README.md` 的那一层），再运行：
 
 ```bash
 python3 -m glassagent demo
 ```
+
+> **Windows 用户请用 `python` 替换下面所有 `python3`**：Windows 官方安装包只提供 `python.exe`，敲 `python3` 会命中微软商店的占位程序并报 "Python was not found"。若提示 `No module named glassagent`，说明当前目录还没进到项目根目录。
 
 你会看到 Agent 在**独立副本**里完成一套真实任务：发现 `calculator.py` 的 `average([])` 会除零崩溃 → 精确修改代码 → 补两个单元测试 → 运行 `python3 -m unittest discover -v` 并看到 3 个测试全部通过。
 
@@ -124,7 +126,7 @@ python3 -m unittest discover -s tests -v
 python3 -m glassagent demo
 ```
 
-共 32 个自动化测试，覆盖参数校验、路径越界与符号链接逃逸、命令白名单、历史裁剪、协议解析（含本地 HTTP 假接口）、预算上限和 CLI 端到端流程。GitHub Actions 会在 Python 3.10 / 3.11 / 3.12 上自动执行同一套检查。
+共 35 个自动化测试，覆盖参数校验、路径越界与符号链接逃逸、命令白名单、历史裁剪、协议解析（含本地 HTTP 假接口）、预算上限、跨平台命令选择和 CLI 端到端流程。GitHub Actions 会在 Python 3.10 / 3.11 / 3.12 上自动执行同一套检查。
 
 ---
 
@@ -155,7 +157,7 @@ glass-agent/
 │   └── cli.py             # 命令行入口
 ├── docs/                  # 逐章中文教学 + 架构说明 + 知乎文章初稿
 ├── examples/sample_project/  # 带一个真实 bug 的示例工程
-├── tests/                 # 32 个自动化测试
+├── tests/                 # 35 个自动化测试
 └── .github/workflows/ci.yml
 ```
 

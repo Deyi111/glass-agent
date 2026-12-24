@@ -1,6 +1,6 @@
 # 第 2 章：边界守卫（Workspace Fence）
 
-> 对应源码：`glassagent/sandbox.py`（223 行）
+> 对应源码：`glassagent/sandbox.py`（228 行）
 
 ## 要解决什么问题
 
@@ -33,6 +33,8 @@
 ## 原子写入与差异预览
 
 `atomic_write()` 不直接覆盖目标文件，而是先在**同目录**创建 `.glass-` 开头的临时文件，写完再 `os.replace` 原子替换，最后在 `finally` 里清理残留临时文件。好处是进程中途失败也不会留下半截文件。
+
+**又一个真踩过的坑**：最早用 `tempfile.mkstemp()` 创建临时文件，Linux/macOS 上一切正常，到了 Windows 上三次 `edit_file` 全部报 `PermissionError: [WinError 5] 拒绝访问`。原因是 Windows 下 `mkstemp` 会给文件加上 `O_TEMPORARY`（关闭句柄后自动删除）标志，而带这个标志的文件不允许被 `os.replace` 重命名。改成用 `secrets.token_hex()` 自己生成文件名、以独占模式 `'x'` 创建后，跨平台都稳定了。这个坑也提醒我们：**「标准库就一定跨平台」是错觉，文件替换这类操作必须在目标系统上真跑一遍。**
 
 `make_diff()` 用标准库 `difflib.unified_diff` 生成 `--- a/xxx / +++ b/xxx` 格式的差异；`edit_file` 要求 `old_text` 在文件中**恰好出现一次**，出现 0 次或多次都拒绝修改——这是防止模型「手滑改错地方」的朴素但有效的办法。
 

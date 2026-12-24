@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -20,6 +21,14 @@ from .trace import EventLedger
 SAMPLE_PROJECT = Path(__file__).resolve().parent.parent / "examples" / "sample_project"
 
 DEMO_GOAL = "修复 calculator.py 中 average([]) 的除零崩溃，并补充对应的单元测试，最后运行测试验证。"
+
+def _host_python_cmd() -> str:
+    """按宿主平台选择命令：Windows 只提供 python.exe，python3 会命中商店占位程序。"""
+    return "python" if os.name == "nt" else "python3"
+
+
+PYTHON_CMD = _host_python_cmd()
+DEMO_TEST_COMMAND = f"{PYTHON_CMD} -m unittest discover -v"
 
 OLD_AVERAGE = '''def average(numbers):
     """返回列表平均值；空列表时会触发 ZeroDivisionError（待修复）。"""
@@ -49,6 +58,7 @@ NEW_TEST = '''    def test_add(self):
 
 def demo_script() -> list[dict[str, Any]]:
     """返回离线演示剧本：每一步都对应真实的一次工具调用。"""
+    test_command = f"{_host_python_cmd()} -m unittest discover -v"
     return [
         {
             "note": "先看看工作区里有哪些文件。",
@@ -90,14 +100,14 @@ def demo_script() -> list[dict[str, Any]]:
         {
             "note": "运行单元测试，验证修复是否真的生效。",
             "tool": "run_command",
-            "arguments": {"command": "python3 -m unittest discover -v"},
+            "arguments": {"command": test_command},
         },
         {
             "answer": (
                 "已完成修复并验证通过：\n"
                 "1. calculator.py 的 average([]) 现在返回 0.0，不再抛出 ZeroDivisionError；\n"
                 "2. test_calculator.py 新增了空列表与常规平均值两个测试；\n"
-                "3. 通过 python3 -m unittest discover -v 运行了 3 个测试，全部通过。"
+                f"3. 通过 {test_command} 运行了 3 个测试，全部通过。"
             ),
         },
     ]
@@ -128,7 +138,7 @@ def run_demo(
     """运行一次完整演示，返回 (结果, 工作目录, 是否临时目录)。"""
     workspace, owned = prepare_demo_workspace(destination)
     fence = WorkspaceFence(workspace)
-    model = ScriptedModel(demo_script())
+    model = ScriptedModel(demo_script(), refuse_false_success=True)
     ledger = EventLedger()
     agent = Agent(fence, model, AgentConfig(max_turns=10, max_tool_calls=20), ledger)
     result = agent.run(DEMO_GOAL)

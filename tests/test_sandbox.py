@@ -87,6 +87,15 @@ class TestWorkspaceFence(unittest.TestCase):
         self.assertIn("已覆盖 new.txt", overwritten)
         self.assertEqual((self.root / "new.txt").read_text(), "B")
 
+    def test_atomic_write_replaces_without_tempfile_residue(self):
+        # Windows 上 tempfile.mkstemp 的 O_TEMPORARY 标志会让 os.replace 报 WinError 5；
+        # 这里连续覆盖写入，确保替换成功且不遗留 .glass- 临时文件。
+        for text in ("第一版", "第二版", "第三版"):
+            self.fence.atomic_write("notes.txt", text)
+            self.assertEqual((self.root / "notes.txt").read_text(encoding="utf-8"), text)
+        leftovers = [p.name for p in self.root.iterdir() if p.name.startswith(".glass-")]
+        self.assertEqual(leftovers, [])
+
     def test_run_command_whitelist_and_real_execution(self):
         ok = self.tools.call("run_command", {"command": "python3 -c 'print(6 * 7)'"})
         # '-c' 中无禁止字符时应成功，且不越界

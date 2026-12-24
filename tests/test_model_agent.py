@@ -161,6 +161,18 @@ class TestAgentLoop(unittest.TestCase):
         self.assertEqual(result.answer, "哦，文件不存在，我改用列目录确认")
         self.assertEqual(result.tool_calls, 1)
 
+    def test_strict_scripted_model_refuses_false_success(self):
+        script = [
+            {"tool": "read_file", "arguments": {"path": "missing.txt"}, "note": "先试读"},
+            {"answer": "已完成修复并验证通过", "note": ""},
+        ]
+        agent = Agent(self.fence, ScriptedModel(script, refuse_false_success=True))
+        result = agent.run("找文件")
+        self.assertIn("演示未完成", result.answer)
+        self.assertIn("不能宣称修复成功", result.answer)
+        self.assertIn("文件不存在", result.answer)
+        self.assertNotIn("已完成修复并验证通过", result.answer)
+
 
 if __name__ == "__main__":
     unittest.main()
